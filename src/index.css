@@ -1,0 +1,116 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --surface-page: #f8fafc;
+  --surface-card: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+  --border-default: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --accent: #dc2626;
+  --accent-hover: #b91c1c;
+  --accent-soft: #fef2f2;
+}
+
+html.dark {
+  --surface-page: #0b1120;
+  --surface-card: #111827;
+  --surface-subtle: #1f2937;
+  --text-primary: #f1f5f9;
+  --text-muted: #94a3b8;
+  --border-default: #293548;
+  --border-strong: #3b4a62;
+  --accent: #ef4444;
+  --accent-hover: #dc2626;
+  --accent-soft: #2a1215;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--surface-page);
+    color: var(--text-primary);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    background-color: var(--surface-card);
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  button:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+    border-color: var(--accent);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@layer components {
+  /* Hệ màu tối giản chuẩn LMS: chỉ Đỏ (hành động chính / nhấn) và Khung trắng (phụ / dữ liệu). */
+  .btn-primary, .btn-secondary, .btn-excel, .btn-pdf, .btn-neutral, .btn-danger {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap transition-colors disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600/30 focus-visible:ring-offset-1;
+  }
+  .btn-primary {
+    @apply bg-red-600 text-white hover:bg-red-700;
+  }
+  .btn-secondary, .btn-excel, .btn-pdf, .btn-neutral {
+    @apply border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800;
+  }
+  .btn-danger {
+    @apply border border-red-300 bg-white text-red-700 hover:bg-red-50 dark:border-red-800 dark:bg-slate-900 dark:text-red-400 dark:hover:bg-red-950/40;
+  }
+  .btn-sm {
+    @apply min-h-8 px-3 py-1.5 text-xs;
+  }
+
+  .data-table { @apply w-full text-left; }
+  .form-actions { @apply flex flex-wrap items-center justify-end gap-3; }
+  .page-actions { @apply flex flex-wrap items-center justify-end gap-2; }
+  .modal-header {
+    @apply flex flex-wrap items-center justify-between gap-4 border-b px-5 py-5 sm:px-8 sm:py-6;
+    border-color: var(--border-default);
+  }
+  .modal-footer {
+    @apply flex shrink-0 flex-wrap items-center justify-end gap-3 border-t px-5 py-4 sm:px-8;
+    border-color: var(--border-default);
+    background-color: var(--surface-card);
+  }
+}
+
+/* Ánh xạ semantic surface/text cho chế độ tối không dùng !important đè cứng từng màu phụ. */
+html.dark .bg-white { background-color: var(--surface-card); }
+html.dark .bg-slate-50, html.dark .bg-slate-100 { background-color: var(--surface-subtle); }
+html.dark .text-slate-900, html.dark .text-slate-800, html.dark .text-slate-700 { color: var(--text-primary); }
+html.dark .text-slate-600, html.dark .text-slate-500 { color: var(--text-muted); }
+html.dark .border-slate-200, html.dark .border-slate-300, html.dark .border-slate-100 { border-color: var(--border-default); }
+html.dark .bg-red-50 { background-color: var(--accent-soft); }

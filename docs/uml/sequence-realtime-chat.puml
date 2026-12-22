@@ -1,0 +1,69 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam dpi 300
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 12
+
+skinparam sequence {
+  ArrowColor #1E3A8A
+  LifeLineBorderColor #334155
+  LifeLineBackgroundColor #F1F5F9
+  ParticipantBackgroundColor #F8FAFC
+  ParticipantBorderColor #334155
+  ParticipantFontColor #0F172A
+  ParticipantFontStyle bold
+  ActorBackgroundColor #FFFFFF
+  ActorBorderColor #334155
+  ActorFontColor #0F172A
+}
+
+autonumber "<b>[00]</b>"
+
+actor "Giảng viên" as GV
+actor "Thành viên nhóm" as SV
+boundary "MessagesView\n(React + Socket.IO Client)" as UI
+control "MessagesRouter &\nRealtimeEngine" as Ctrl
+entity "PostgreSQL\n(messages, message_reads)" as DB
+
+group Luồng 1-N: Giảng viên nhắn tới toàn bộ nhóm
+  GV -> UI : Nhập nội dung tin và bấm Gửi
+  activate UI
+  UI -> Ctrl : POST /api/messages/groups/:groupId (JWT)
+  activate Ctrl
+  Ctrl -> DB : Kiểm tra quyền lớp/nhóm và INSERT messages (audience = 'group')
+  activate DB
+  DB -->> Ctrl : Bản ghi message mới
+  deactivate DB
+  Ctrl -->> UI : HTTP 201 (message)
+  Ctrl ->> UI : Socket.IO emit message:new tới room của giảng viên và mọi thành viên nhóm
+  UI -->> SV : Hiển thị tin nhắn mới ngay lập tức
+  opt Hộp thoại hội thoại đang mở phía người nhận
+    UI -> Ctrl : POST /api/messages/groups/:groupId/read
+    Ctrl -> DB : INSERT INTO message_reads ON CONFLICT DO NOTHING
+    activate DB
+    DB -->> Ctrl : OK
+    deactivate DB
+    Ctrl -->> UI : HTTP 200 (unreadCount = 0)
+  end
+  deactivate Ctrl
+  deactivate UI
+end
+
+group Luồng N-1: Sinh viên phản hồi riêng cho Giảng viên (cô lập thành viên khác)
+  SV -> UI : Nhập nội dung phản hồi và bấm Gửi
+  activate UI
+  UI -> Ctrl : POST /api/messages/groups/:groupId (JWT)
+  activate Ctrl
+  Ctrl -> DB : Kiểm tra quyền nhóm và INSERT messages (audience = 'lecturer')
+  activate DB
+  DB -->> Ctrl : Bản ghi message mới
+  deactivate DB
+  Ctrl -->> UI : HTTP 201 (message)
+  Ctrl ->> UI : Socket.IO chỉ phát message:new tới Giảng viên và chính người gửi
+  UI -->> GV : Hiển thị phản hồi riêng (thành viên khác không nhận sự kiện)
+  deactivate Ctrl
+  deactivate UI
+end
+@enduml

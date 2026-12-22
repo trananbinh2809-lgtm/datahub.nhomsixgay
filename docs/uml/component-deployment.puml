@@ -1,0 +1,73 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam dpi 300
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 11
+
+skinparam node {
+  BackgroundColor #FFFFFF
+  BorderColor #334155
+  FontColor #0F172A
+}
+
+skinparam component {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontColor #0F172A
+}
+
+skinparam database {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontColor #0F172A
+}
+
+skinparam folder {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontColor #0F172A
+}
+
+skinparam cloud {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontColor #0F172A
+}
+
+skinparam arrow {
+  Color #1E3A8A
+  FontColor #0F172A
+}
+
+node "Trình duyệt người dùng\n(Client Browser Node)" as ClientNode {
+  component "SPA React 19 + Vite\n(Tailwind LMS Đỏ - Trắng)" as ReactSPA
+  component "Socket.IO Client\n(JWT Auth + Reconnect)" as SocketClient
+}
+
+node "Máy chủ ứng dụng DATAHUB\n(Node.js ESM - Cổng 3000)" as ServerNode {
+  component "Lớp bảo mật HTTP & JWT\n(http.ts, auth.ts)" as AuthLayer
+  component "Express REST API\n(7 Router nghiệp vụ)" as ApiLayer
+  component "Lõi chấm điểm WebPA\n(scoring.ts)" as ScoringLayer
+  component "Socket.IO Realtime Engine\n(realtime.ts)" as RealtimeLayer
+  component "Xuất báo cáo Excel / PDF\n(xlsx, pdfkit)" as ExportLayer
+}
+
+database "PostgreSQL 14+\n(Cổng 5432)" as PGDB
+folder "Kho tệp cục bộ\n(uploads/)" as DiskStore
+cloud "Dịch vụ SMTP Email\n(Cổng 587 / STARTTLS)" as SmtpCloud
+
+ReactSPA --> AuthLayer : HTTPS / REST JSON\n(Bearer JWT + Cookie httpOnly)
+SocketClient --> RealtimeLayer : WSS / Socket.IO (JWT)
+
+AuthLayer --> ApiLayer
+ApiLayer --> ScoringLayer
+ApiLayer --> ExportLayer
+ApiLayer --> RealtimeLayer : Phát sự kiện theo phạm vi
+
+ApiLayer --> PGDB : TCP / pg Pool\n(withTransaction)
+RealtimeLayer --> PGDB : Truy vấn phòng/nhóm
+ApiLayer --> DiskStore : File I/O (SHA-256)
+ApiLayer --> SmtpCloud : SMTP / STARTTLS\n(OTP 6 số)
+@enduml

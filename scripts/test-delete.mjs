@@ -1,0 +1,77 @@
+import 'dotenv/config';
+import pg from 'pg'; import crypto from 'node:crypto';
+const BASE = process.env.DATAHUB_BASE || 'http://localhost:3000'; const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+const stamp=Date.now().toString().slice(-8); const results=[]; const ids=[];
+const check=(n,ok,d='')=>{results.push(Boolean(ok));console.log(`${ok?'PASS':'FAIL'} ${n}${d?' — '+d:''}`)};
+const hash=p=>{const s=crypto.randomBytes(16).toString('hex');return `${s}:${crypto.scryptSync(p,s,64).toString('hex')}`};
+async function api(path,opts={}){const r=await fetch(BASE+path,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});const t=await r.text();let d={};try{d=JSON.parse(t)}catch{d={raw:t.slice(0,160)}}return{status:r.status,data:d}}
+const auth=t=>({Authorization:`Bearer ${t}`});
+try{
+ await pool.query("DELETE FROM courses WHERE name LIKE 'TESTDEL%'").catch(()=>{}); await pool.query("DELETE FROM faculties WHERE name LIKE 'TESTDEL%'").catch(()=>{});
+ const before=(await pool.query('SELECT COUNT(*)::int c FROM users')).rows[0].c;
+ const mk=async(name,role,code='')=>{const email=`testdel-${role}-${stamp}-${ids.length}@example.com`;const password=`Test${stamp}!a`;const r=await pool.query(`INSERT INTO users(full_name,email,password_hash,role,student_code,is_active,must_change_password,password_is_default) VALUES($1,$2,$3,$4,$5,1,0,0) RETURNING id`,[name,email,hash(password),role,code]);ids.push(r.rows[0].id);return{id:r.rows[0].id,email,password,code}};
+ const admin=await mk('TESTDEL Admin','admin');const gv=await mk('TESTDEL GV','lecturer');const leader=await mk('TESTDEL Leader','leader',`DL${stamp}`);const member=await mk('TESTDEL Member','member',`DM${stamp}`);
+ const login=async(u,role)=>{const r=await api('/api/auth/login',{method:'POST',body:JSON.stringify({identifier:role==='student'?u.code:u.email,password:u.password,expectedRole:role})});return r.data.token};
+ const [aT,gT,lT,mT]=[await login(admin,'admin'),await login(gv,'lecturer'),await login(leader,'student'),await login(member,'student')];
+ check('login',aT&&gT&&lT&&mT);
+ const fac=await api('/api/faculties',{method:'POST',headers:auth(aT),body:JSON.stringify({name:`TESTDEL Khoa ${stamp}`})});
+ const facId=fac.data.faculty?.id||fac.data.id; check('admin creates faculty',fac.status===201&&facId,`status ${fac.status} ${fac.data.error||''}`);
+ const course=await api('/api/courses',{method:'POST',headers:auth(aT),body:JSON.stringify({name:`TESTDEL K${stamp}`,facultyId:facId})});
+ const courseId=course.data.course?.id||course.data.id; check('admin creates course',course.status===201&&courseId,`status ${course.status} ${course.data.error||''}`);
+ const blockedFac=await api('/api/faculties/delete-many',{method:'POST',headers:auth(aT),body:JSON.stringify({ids:[facId]})});
+ check('faculty with course blocked with reason',blockedFac.data.deleted===0&&blockedFac.data.errors?.length>0,JSON.stringify(blockedFac.data));
+ await api(`/api/courses/${courseId}/lecturers`,{method:'POST',headers:auth(aT),body:JSON.stringify({lecturerId:gv.id})});
+ const cls=await api('/api/classes',{method:'POST',headers:auth(gT),body:JSON.stringify({name:`TESTDEL Lop ${stamp}`,courseId})});
+ const classId=cls.data.id; check('lecturer creates class',cls.status===201&&classId,`status ${cls.status} ${cls.data.error||''}`);
+ const bulk=await api(`/api/classes/${classId}/groups/bulk`,{method:'POST',headers:auth(gT),body:JSON.stringify({count:2})});
+ check('lecturer creates Nhom 1-2',bulk.status<300,`status ${bulk.status} ${bulk.data.error||''}`);
+ const groups=(await pool.query('SELECT id,name FROM groups WHERE class_id=$1 ORDER BY name',[classId])).rows;
+ const groupId=groups[0].id;
+ await pool.query(`INSERT INTO group_members(group_id,user_id,group_role) VALUES($1,$2,'leader') ON CONFLICT DO NOTHING`,[groupId,leader.id]);
+ await pool.query(`INSERT INTO group_members(group_id,user_id,group_role) VALUES($1,$2,'member') ON CONFLICT DO NOTHING`,[groupId,member.id]);
+ const proj=await api('/api/projects',{method:'POST',headers:auth(lT),body:JSON.stringify({groupId,name:`TESTDEL Du an ${stamp}`})});
+ const projectId=proj.data.id; check('leader creates project',proj.status===201&&projectId,`status ${proj.status}`);
+ const assign=await api('/api/tasks',{method:'POST',headers:auth(gT),body:JSON.stringify({groupId,title:'TESTDEL Bai tap GV',description:'Mo ta',dueDate:'2027-01-20T23:59:00+07:00'})});
+ check('lecturer assigns homework to group',assign.status===201,`status ${assign.status} ${assign.data.error||''}`);
+ const t1=await api('/api/tasks',{method:'POST',headers:auth(lT),body:JSON.stringify({projectId,title:'TESTDEL Viec 1',taskCode:'NV01',weightPercent:50})});
+ const t2=await api('/api/tasks',{method:'POST',headers:auth(lT),body:JSON.stringify({projectId,title:'TESTDEL Viec 2',taskCode:'NV02',weightPercent:50})});
+ const memberDel=await api('/api/tasks/delete-many',{method:'POST',headers:auth(mT),body:JSON.stringify({ids:[t1.data.id]})});
+ check('member cannot delete task',memberDel.data.deleted===0,JSON.stringify(memberDel.data));
+ const leaderDel=await api('/api/tasks/delete-many',{method:'POST',headers:auth(lT),body:JSON.stringify({ids:[t1.data.id,t2.data.id]})});
+ check('leader deletes many tasks',leaderDel.data.deleted===2,JSON.stringify(leaderDel.data));
+ const tasksLeft=(await pool.query('SELECT id,title,created_by FROM tasks WHERE project_id=$1',[projectId])).rows;
+ const gvTask=tasksLeft.find(t=>t.title.includes('Bai tap'));
+ check('lecturer homework task exists',Boolean(gvTask),JSON.stringify(tasksLeft));
+ if(gvTask){const gvDel=await api(`/api/tasks/${gvTask.id}`,{method:'DELETE',headers:auth(gT)});check('lecturer deletes own homework',gvDel.status===200&&(gvDel.data.ok===true||gvDel.data.deleted===1),JSON.stringify(gvDel.data));}
+ const msg=await api(`/api/messages/groups/${groupId}`,{method:'POST',headers:auth(gT),body:JSON.stringify({body:'TESTDEL tin nhan'})});
+ check('lecturer sends message no server error',msg.status===201,`status ${msg.status} ${msg.data.error||''}`);
+ const projDel=await api('/api/projects/delete-many',{method:'POST',headers:auth(lT),body:JSON.stringify({ids:[projectId]})});
+ check('leader deletes project',projDel.data.deleted===1,JSON.stringify(projDel.data));
+ const groupBlocked=await api('/api/groups/delete-many',{method:'POST',headers:auth(gT),body:JSON.stringify({ids:[groupId]})});
+ check('group with messages blocked with reason',groupBlocked.data.deleted===0&&groupBlocked.data.errors?.length>0,JSON.stringify(groupBlocked.data));
+ const group2Del=await api('/api/groups/delete-many',{method:'POST',headers:auth(gT),body:JSON.stringify({ids:[groups[1].id]})});
+ check('lecturer deletes empty group',group2Del.data.deleted===1,JSON.stringify(group2Del.data));
+ const classBlocked=await api('/api/classes/delete-many',{method:'POST',headers:auth(gT),body:JSON.stringify({ids:[classId]})});
+ check('class with group blocked',classBlocked.data.deleted===0&&classBlocked.data.errors?.length>0,JSON.stringify(classBlocked.data));
+ // cleanup via SQL then test hierarchy deletes through API where possible
+ await pool.query('DELETE FROM messages WHERE group_id=$1',[groupId]);
+ const groupDel=await api('/api/groups/delete-many',{method:'POST',headers:auth(gT),body:JSON.stringify({ids:[groupId]})});
+ check('lecturer deletes group after messages removed',groupDel.data.deleted===1,JSON.stringify(groupDel.data));
+ const classDel=await api('/api/classes/delete-many',{method:'POST',headers:auth(gT),body:JSON.stringify({ids:[classId]})});
+ check('lecturer deletes class',classDel.data.deleted===1,JSON.stringify(classDel.data));
+ const courseDel=await api('/api/courses/delete-many',{method:'POST',headers:auth(aT),body:JSON.stringify({ids:[courseId]})});
+ check('admin deletes course',courseDel.data.deleted===1,JSON.stringify(courseDel.data));
+ const facDel=await api('/api/faculties/delete-many',{method:'POST',headers:auth(aT),body:JSON.stringify({ids:[facId]})});
+ check('admin deletes faculty',facDel.data.deleted===1,JSON.stringify(facDel.data));
+ const accDel=await api('/api/admin/accounts/delete-many',{method:'POST',headers:auth(aT),body:JSON.stringify({ids:[member.id]})});
+ check('admin deletes account',accDel.data.deleted===1,JSON.stringify(accDel.data));
+ const selfDel=await api('/api/admin/accounts/delete-many',{method:'POST',headers:auth(aT),body:JSON.stringify({ids:[admin.id]})});
+ check('admin cannot delete self',selfDel.data.deleted===0,JSON.stringify(selfDel.data));
+ // cleanup remaining test users
+ await pool.query('DELETE FROM course_lecturers WHERE lecturer_id=$1',[gv.id]).catch(()=>{});
+ await pool.query('DELETE FROM users WHERE id=ANY($1)',[ids]);
+ const after=(await pool.query('SELECT COUNT(*)::int c FROM users')).rows[0].c;
+ check('cleanup users back to before',after===before,`users=${after}/${before}`);
+}catch(e){console.error('ERROR',e);results.push(false);try{await pool.query('DELETE FROM users WHERE id=ANY($1)',[ids])}catch{}}
+console.log(`RESULT ${results.filter(Boolean).length}/${results.length} passed`);
+await pool.end(); process.exit(results.every(Boolean)?0:1);

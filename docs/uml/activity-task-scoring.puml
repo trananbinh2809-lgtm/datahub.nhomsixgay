@@ -1,0 +1,58 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam dpi 300
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 11
+
+skinparam activity {
+  StartColor #0F172A
+  EndColor #0F172A
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  ArrowColor #1E3A8A
+  DiamondBackgroundColor #FFFFFF
+  DiamondBorderColor #334155
+}
+
+|Trưởng nhóm|
+start
+:Tạo dự án và danh sách nhiệm vụ\n(nhập trọng số linh hoạt hoặc để trống);
+
+|Thành viên|
+:Tự chọn nhận nhiệm vụ trống (claim);
+
+repeat
+  :Thực hiện nhiệm vụ và tải tệp phiên bản\n(lưu mã băm SHA-256);
+  :Nộp bài (submit);
+
+  |Hệ thống DATAHUB|
+  if (Quá hạn nộp?) then (Có)
+    :Ghi nhận số phút trễ (late_minutes);
+  else (Không)
+    :Ghi nhận nộp đúng hạn;
+  endif
+
+  |Trưởng nhóm|
+  :Xem bài nộp và phản hồi;
+repeat while (Yêu cầu chỉnh sửa?) is (Có)
+-> Không (Đạt yêu cầu);
+
+:Duyệt hoàn thành và đánh giá % (0-100%);
+
+|Hệ thống DATAHUB|
+:Tự chuẩn hóa trọng số dự án về 100%\n(không lỗi khi tổng khác 100%);
+
+|Giảng viên|
+if (Nhập Điểm sản phẩm nhóm (GV)?) then (Có)
+  :Lưu Điểm nhóm (GV) và chọn chế độ\nWebPA (Mềm 50/50 hoặc Chặt 100%);
+else (Không)
+  :Dùng điểm tự tính theo tiến độ dự án;
+endif
+
+|Hệ thống DATAHUB|
+:Tính đóng góp thực p_u, hệ số k_u và\nđiểm cá nhân cho đủ N thành viên nhóm\n(0% đóng góp = 0.0 điểm);
+:Xuất bảng điểm Excel và báo cáo PDF;
+stop
+@enduml

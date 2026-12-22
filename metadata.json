@@ -1,0 +1,6 @@
+{
+  "name": "DATAHUB",
+  "description": "Hệ thống quản lý công việc nhóm, lưu trữ tài liệu tập trung, lịch sử phiên bản và nhật ký đóng góp cho nhóm làm đồ án.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

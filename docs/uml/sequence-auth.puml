@@ -1,0 +1,78 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam dpi 300
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 12
+
+skinparam sequence {
+  ArrowColor #1E3A8A
+  LifeLineBorderColor #334155
+  LifeLineBackgroundColor #F1F5F9
+  ParticipantBackgroundColor #F8FAFC
+  ParticipantBorderColor #334155
+  ParticipantFontColor #0F172A
+  ParticipantFontStyle bold
+  ActorBackgroundColor #FFFFFF
+  ActorBorderColor #334155
+  ActorFontColor #0F172A
+}
+
+autonumber "<b>[00]</b>"
+
+actor "Người dùng" as User
+boundary "AuthScreen\n(React UI)" as UI
+control "AuthRouter\n(Express API)" as Ctrl
+entity "PostgreSQL\n(users, refresh_tokens,\npassword_change_codes)" as DB
+entity "SMTP Service\n(Nodemailer)" as Mail
+
+User -> UI : Nhập Gmail hoặc Mã SV + Mật khẩu + Vai trò
+activate UI
+UI -> Ctrl : POST /api/auth/login
+activate Ctrl
+Ctrl -> DB : SELECT user WHERE email/student_code = ?
+activate DB
+DB -->> Ctrl : UserRow (password_hash, role, must_change_password)
+deactivate DB
+
+Ctrl -> Ctrl : Xác minh scryptSync + kiểm tra is_active & expectedRole
+
+alt Sai thông tin hoặc sai vai trò
+  Ctrl -->> UI : HTTP 401 / 403 (Thông báo lỗi chuẩn hóa)
+  UI -->> User : Hiển thị lỗi đăng nhập
+else Bắt buộc đổi mật khẩu lần đầu
+  Ctrl -> DB : INSERT password_change_codes (SHA-256 OTP, hạn 10 phút)
+  activate DB
+  DB -->> Ctrl : OK
+  deactivate DB
+  Ctrl -> Mail : Gửi email mã xác thực 6 số
+  activate Mail
+  Mail -->> Ctrl : Đã gửi
+  deactivate Mail
+  Ctrl -->> UI : Yêu cầu nhập OTP và mật khẩu mới
+  UI -->> User : Mở form xác thực OTP
+  User -> UI : Nhập mã OTP + mật khẩu mới
+  UI -> Ctrl : POST /api/auth/first-login/confirm
+  Ctrl -> DB : Transaction: kiểm tra OTP, UPDATE password_hash,\nthu hồi refresh_tokens cũ
+  activate DB
+  DB -->> Ctrl : COMMIT
+  deactivate DB
+  Ctrl -> DB : INSERT refresh_tokens (SHA-256, 7 ngày)
+  activate DB
+  DB -->> Ctrl : OK
+  deactivate DB
+  Ctrl -->> UI : Access Token JWT (15 phút) + Cookie httpOnly
+  UI -->> User : Chuyển vào màn hình làm việc
+else Đăng nhập hợp lệ
+  Ctrl -> DB : INSERT refresh_tokens (SHA-256, 7 ngày)
+  activate DB
+  DB -->> Ctrl : OK
+  deactivate DB
+  Ctrl -->> UI : Access Token JWT (15 phút, in-memory) + Cookie httpOnly
+  UI -->> User : Chuyển vào màn hình theo vai trò
+end
+
+deactivate Ctrl
+deactivate UI
+@enduml

@@ -1,0 +1,89 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam dpi 300
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 12
+skinparam actorStyle stickman
+
+skinparam usecase {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontColor #0F172A
+  ArrowColor #1E3A8A
+}
+
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #334155
+  FontColor #0F172A
+}
+
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #334155
+  FontColor #0F172A
+}
+
+left to right direction
+
+actor "Quản trị viên" as Admin
+actor "Giảng viên" as Lecturer
+actor "Thành viên" as Member
+actor "Trưởng nhóm" as Leader
+
+Leader --|> Member
+
+rectangle "Hệ thống DATAHUB" {
+  usecase "Đăng nhập theo vai trò" as UC_Login
+  usecase "Đổi / Quên mật khẩu" as UC_Pwd
+  usecase "Xác thực mã OTP qua Email" as UC_OTP
+
+  usecase "Quản lý Khoa, Khóa\nvà phân công giảng viên" as UC_Org
+  usecase "Cấp tài khoản lẻ\nhoặc nhập Excel" as UC_Users
+
+  usecase "Quản lý Lớp học phần\nvà sinh nhóm 1..N" as UC_Class
+  usecase "Tạo / Làm mới mã QR\nmời lớp hoặc nhóm" as UC_CreateQR
+  usecase "Tham gia lớp / nhóm\nbằng QR hoặc mã mời" as UC_JoinQR
+
+  usecase "Quản lý Dự án,\nNhiệm vụ và trọng số" as UC_Project
+  usecase "Tự chọn nhiệm vụ,\nnộp tệp và nộp bài" as UC_TaskWork
+  usecase "Quản lý tài liệu\nvà phiên bản (SHA-256)" as UC_Files
+
+  usecase "Chấm điểm đóng góp\nWebPA (Mềm / Chặt)" as UC_Score
+  usecase "Tự chuẩn hóa trọng số\nvề 100%" as UC_Norm
+  usecase "Nhập Điểm nhóm (GV)" as UC_LectScore
+  usecase "Xuất bảng điểm Excel\nvà báo cáo PDF" as UC_Export
+
+  usecase "Nhắn tin Realtime\n1-N và N-1" as UC_Chat
+}
+
+Admin -- UC_Login
+Admin -- UC_Org
+Admin -- UC_Users
+
+Lecturer -- UC_Login
+Lecturer -- UC_Class
+Lecturer -- UC_CreateQR
+Lecturer -- UC_Files
+Lecturer -- UC_LectScore
+Lecturer -- UC_Export
+Lecturer -- UC_Chat
+
+Leader -- UC_CreateQR
+Leader -- UC_Project
+Leader -- UC_Score
+Leader -- UC_Export
+
+Member -- UC_Login
+Member -- UC_JoinQR
+Member -- UC_TaskWork
+Member -- UC_Files
+Member -- UC_Chat
+
+UC_Pwd ..> UC_Login : <<extend>>
+UC_Pwd ..> UC_OTP : <<include>>
+UC_Score ..> UC_Norm : <<include>>
+UC_Export ..> UC_Score : <<include>>
+@enduml

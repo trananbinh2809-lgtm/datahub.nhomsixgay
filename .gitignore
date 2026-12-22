@@ -1,0 +1,14 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+*.tmp
+root-check.html
+.env*
+!.env.example
+data/
+uploads/
+logs/
+.aistudio/

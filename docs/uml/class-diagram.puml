@@ -1,0 +1,179 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam dpi 300
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 11
+
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  HeaderBackgroundColor #E2E8F0
+  ArrowColor #1E3A8A
+  FontColor #0F172A
+}
+
+enum UserRole <<enum>> {
+  admin
+  lecturer
+  leader
+  member
+}
+
+enum TaskStatus <<enum>> {
+  todo
+  in_progress
+  submitted
+  approved
+  needs_revision
+}
+
+enum ScoringMode <<enum>> {
+  webpa_soft
+  webpa_strict
+}
+
+enum MessageAudience <<enum>> {
+  group
+  lecturer
+}
+
+class User {
+  - id: int
+  - full_name: string
+  - email: string
+  - student_code: string
+  - role: UserRole
+  - must_change_password: int
+  - is_active: int
+  + verifyPassword(plain: string): boolean
+}
+
+class Admin
+class Lecturer
+class Leader
+class Member
+
+Admin --|> User
+Lecturer --|> User
+Leader --|> User
+Member --|> User
+
+class Faculty {
+  - id: int
+  - code: string
+  - name: string
+}
+
+class Course {
+  - id: int
+  - code: string
+  - name: string
+  - faculty_id: int
+}
+
+class ClassSection {
+  - id: int
+  - name: string
+  - course_id: int
+  - lecturer_id: int
+  - invite_code: string
+  + regenerateInviteCode(): string
+}
+
+class Group {
+  - id: int
+  - name: string
+  - class_id: int
+  - invite_code: string
+  + addMember(userId: int, role: string): void
+}
+
+class Project {
+  - id: int
+  - group_id: int
+  - name: string
+  - status: string
+  - lecturer_score: numeric
+  - scoring_mode: ScoringMode
+  + updateScoring(score: numeric, mode: ScoringMode): void
+}
+
+class Task {
+  - id: int
+  - project_id: int
+  - task_code: string
+  - title: string
+  - weight_percent: numeric
+  - evaluated_percent: int
+  - progress_percent: int
+  - status: TaskStatus
+  - due_date: string
+  - late_minutes: int
+  + claim(userId: int): void
+  + submit(): void
+  + evaluate(percent: int, note: string): void
+}
+
+class TaskEvaluation {
+  - id: int
+  - task_id: int
+  - evaluator_id: int
+  - old_percent: int
+  - new_percent: int
+  - old_weight: numeric
+  - new_weight: numeric
+  - note: string
+}
+
+class FileAsset {
+  - id: int
+  - project_id: int
+  - task_id: int
+  - logical_name: string
+  - extension: string
+}
+
+class FileVersion {
+  - id: int
+  - file_asset_id: int
+  - version_number: int
+  - sha256_hash: string
+  - file_size: int
+  - is_official: int
+}
+
+class Message {
+  - id: int
+  - group_id: int
+  - sender_id: int
+  - sender_role: UserRole
+  - audience: MessageAudience
+  - body: string
+}
+
+class ScoringEngine <<service>> {
+  + normalizeTaskWeights(tasks): Map
+  + equalizeWeights(count: int): number[]
+  + computeScoreSummary(rows, members): ComputedScores
+}
+
+Faculty "1" o-- "0..*" Course : gồm
+Course "1" o-- "0..*" ClassSection : gồm
+Lecturer "1" -- "0..*" ClassSection : phụ trách
+Course "0..*" -- "0..*" Lecturer : phân công
+ClassSection "1" *-- "0..*" Group : chứa
+Group "1" *-- "0..*" Project : chứa
+Project "1" *-- "0..*" Task : chứa
+Task "1" *-- "0..*" TaskEvaluation : lịch sử
+Project "1" *-- "0..*" FileAsset : lưu trữ
+FileAsset "1" *-- "1..*" FileVersion : phiên bản
+Group "1" *-- "0..*" Message : hội thoại
+User "1" -- "0..*" Message : gửi
+User "0..*" -- "0..*" Group : thành viên
+Task "0..*" -- "0..1" User : phụ trách
+
+ScoringEngine ..> Project : đọc cấu hình
+ScoringEngine ..> Task : chuẩn hóa trọng số
+@enduml
